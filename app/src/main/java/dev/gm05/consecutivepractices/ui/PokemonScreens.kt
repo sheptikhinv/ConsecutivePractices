@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.gm05.consecutivepractices.R
@@ -48,6 +47,7 @@ private const val PREFETCH_DISTANCE = 4
 @Composable
 internal fun PokemonList(
     state: CatalogState,
+    filtered: Boolean,
     onLoadNextPage: () -> Unit,
     onRefresh: () -> Unit,
     onPokemonClick: (Int) -> Unit,
@@ -87,7 +87,8 @@ internal fun PokemonList(
                             modifier = modifier,
                         )
                         else -> Box(modifier, contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.pokemon_list_empty))
+                            val message = if (filtered) R.string.pokemon_filter_empty else R.string.pokemon_list_empty
+                            Text(stringResource(message))
                         }
                     }
                 }
@@ -114,7 +115,38 @@ internal fun PokemonList(
 }
 
 @Composable
-private fun PokemonListItem(pokemon: PokemonSummary, onClick: () -> Unit) {
+internal fun FavoritePokemonList(
+    state: FavoritesState,
+    onRetry: () -> Unit,
+    onPokemonClick: (Int) -> Unit,
+) {
+    val fullscreen = Modifier.fillMaxSize()
+    when (state) {
+        FavoritesState.Loading -> LoadingPokemon(fullscreen)
+        FavoritesState.Error -> PokemonLoadError(R.string.favorites_load_error, onRetry, fullscreen)
+        is FavoritesState.Loaded -> {
+            if (state.entries.isEmpty()) {
+                Box(fullscreen, contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.favorites_empty))
+                }
+            } else {
+                LazyColumn(
+                    modifier = fullscreen,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(state.entries, key = { it.pokemon.summary.id }) { item ->
+                        val pokemon = item.pokemon.summary
+                        PokemonListItem(pokemon, item.sprite) { onPokemonClick(pokemon.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PokemonListItem(pokemon: PokemonSummary, sprite: Any? = pokemon.spriteUrl, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -124,7 +156,7 @@ private fun PokemonListItem(pokemon: PokemonSummary, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PokemonSprite(pokemon, Modifier.size(80.dp))
+            PokemonSprite(sprite, Modifier.size(80.dp))
             Column(
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -157,7 +189,7 @@ internal fun PokemonLoadError(@StringRes message: Int, onRetry: () -> Unit, modi
 }
 
 @Composable
-internal fun PokemonDetails(pokemon: Pokemon) {
+internal fun PokemonDetails(pokemon: Pokemon, sprite: Any?, onEvolutionClick: (String) -> Unit) {
     val summary = pokemon.summary
     val stats = pokemon.stats
     val statRows = listOf(
@@ -183,7 +215,7 @@ internal fun PokemonDetails(pokemon: Pokemon) {
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PokemonSprite(summary, Modifier.size(176.dp))
+                    PokemonSprite(sprite, Modifier.size(176.dp))
                     Box(modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
                         PokemonNumber(summary.id)
                     }
@@ -229,35 +261,17 @@ internal fun PokemonDetails(pokemon: Pokemon) {
                 }
             }
         }
-        if (pokemon.evolutionPaths.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.evolution), style = MaterialTheme.typography.titleMedium)
-                pokemon.evolutionPaths.forEach { path ->
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        path.forEachIndexed { index, stage ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (index > 0) Text("→")
-                                Text(
-                                    text = stage,
-                                    fontWeight = if (stage == summary.name) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        item {
+            PokemonEvolution(pokemon.evolution, pokemon.species, sprite, onEvolutionClick)
         }
     }
 }
 
 @Composable
-private fun PokemonSprite(pokemon: PokemonSummary, modifier: Modifier) {
+internal fun PokemonSprite(sprite: Any?, modifier: Modifier) {
     val fallback = painterResource(R.drawable.ic_catalog)
     AsyncImage(
-        model = pokemon.spriteUrl,
+        model = sprite,
         error = fallback,
         fallback = fallback,
         contentDescription = null,
@@ -274,6 +288,28 @@ private fun PokemonNumber(id: Int) {
     )
 }
 
+internal val pokemonTypeLabels = mapOf(
+    "grass" to R.string.type_grass,
+    "poison" to R.string.type_poison,
+    "fire" to R.string.type_fire,
+    "flying" to R.string.type_flying,
+    "water" to R.string.type_water,
+    "bug" to R.string.type_bug,
+    "normal" to R.string.type_normal,
+    "electric" to R.string.type_electric,
+    "fighting" to R.string.type_fighting,
+    "ground" to R.string.type_ground,
+    "rock" to R.string.type_rock,
+    "ghost" to R.string.type_ghost,
+    "steel" to R.string.type_steel,
+    "psychic" to R.string.type_psychic,
+    "ice" to R.string.type_ice,
+    "dragon" to R.string.type_dragon,
+    "dark" to R.string.type_dark,
+    "fairy" to R.string.type_fairy,
+    "stellar" to R.string.type_stellar,
+)
+
 @Composable
 private fun PokemonTypes(types: List<String>) {
     FlowRow(
@@ -285,28 +321,7 @@ private fun PokemonTypes(types: List<String>) {
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = MaterialTheme.shapes.small,
             ) {
-                val label = when (type) {
-                    "grass" -> R.string.type_grass
-                    "poison" -> R.string.type_poison
-                    "fire" -> R.string.type_fire
-                    "flying" -> R.string.type_flying
-                    "water" -> R.string.type_water
-                    "bug" -> R.string.type_bug
-                    "normal" -> R.string.type_normal
-                    "electric" -> R.string.type_electric
-                    "fighting" -> R.string.type_fighting
-                    "ground" -> R.string.type_ground
-                    "rock" -> R.string.type_rock
-                    "ghost" -> R.string.type_ghost
-                    "steel" -> R.string.type_steel
-                    "psychic" -> R.string.type_psychic
-                    "ice" -> R.string.type_ice
-                    "dragon" -> R.string.type_dragon
-                    "dark" -> R.string.type_dark
-                    "fairy" -> R.string.type_fairy
-                    "stellar" -> R.string.type_stellar
-                    else -> null
-                }
+                val label = pokemonTypeLabels[type]
                 Text(
                     text = label?.let { stringResource(it) } ?: type.replaceFirstChar { it.titlecase() },
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
