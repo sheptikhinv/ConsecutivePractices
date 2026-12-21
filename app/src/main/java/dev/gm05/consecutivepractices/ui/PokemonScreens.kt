@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.gm05.consecutivepractices.R
@@ -190,7 +189,7 @@ internal fun PokemonLoadError(@StringRes message: Int, onRetry: () -> Unit, modi
 }
 
 @Composable
-internal fun PokemonDetails(pokemon: Pokemon, sprite: Any?) {
+internal fun PokemonDetails(pokemon: Pokemon, sprite: Any?, onEvolutionClick: (String) -> Unit) {
     val summary = pokemon.summary
     val stats = pokemon.stats
     val statRows = listOf(
@@ -262,32 +261,14 @@ internal fun PokemonDetails(pokemon: Pokemon, sprite: Any?) {
                 }
             }
         }
-        if (pokemon.evolutionPaths.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.evolution), style = MaterialTheme.typography.titleMedium)
-                pokemon.evolutionPaths.forEach { path ->
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        path.forEachIndexed { index, stage ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (index > 0) Text("→")
-                                Text(
-                                    text = stage,
-                                    fontWeight = if (stage == summary.name) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        item {
+            PokemonEvolution(pokemon.evolution, pokemon.species, sprite, onEvolutionClick)
         }
     }
 }
 
 @Composable
-private fun PokemonSprite(sprite: Any?, modifier: Modifier) {
+internal fun PokemonSprite(sprite: Any?, modifier: Modifier) {
     val fallback = painterResource(R.drawable.ic_catalog)
     AsyncImage(
         model = sprite,

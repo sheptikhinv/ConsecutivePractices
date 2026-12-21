@@ -5,7 +5,10 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.google.gson.Gson
+import com.google.gson.JsonParser
+import dev.gm05.consecutivepractices.domain.EvolutionStage
 import dev.gm05.consecutivepractices.domain.Pokemon
+import dev.gm05.consecutivepractices.domain.pokemonSlug
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +24,7 @@ internal class FavoritePokemonStorage(context: Context, private val api: PokeApi
             .use { rows ->
                 buildList {
                     while (rows.moveToNext()) {
-                        add(FavoritePokemon(gson.fromJson(rows.getString(0), Pokemon::class.java), rows.getBlob(1)))
+                        add(FavoritePokemon(readPokemon(rows.getString(0)), rows.getBlob(1)))
                     }
                 }
             }
@@ -51,6 +54,29 @@ internal class FavoritePokemonStorage(context: Context, private val api: PokeApi
     suspend fun remove(id: Int) = withContext(Dispatchers.IO) {
         database.writableDatabase.delete("favorites", "id = ?", arrayOf(id.toString()))
     }
+
+    private fun readPokemon(json: String): Pokemon {
+        val snapshot = JsonParser.parseString(json).asJsonObject
+        val pokemon = gson.fromJson(snapshot, Pokemon::class.java)
+        if (!snapshot.has("evolutionPaths")) return pokemon
+
+        val paths = gson.fromJson(snapshot, LegacyEvolution::class.java).evolutionPaths
+        return pokemon.copy(
+            species = pokemon.summary.name.pokemonSlug(),
+            evolution = legacyStages(paths).firstOrNull(),
+        )
+    }
+
+    private fun legacyStages(paths: List<List<String>>): List<EvolutionStage> =
+        paths.filter { it.isNotEmpty() }.groupBy { it.first() }.map { (name, branches) ->
+            EvolutionStage(
+                species = name.pokemonSlug(),
+                spriteUrl = null,
+                evolvesTo = legacyStages(branches.map { it.drop(1) }),
+            )
+        }
+
+    private data class LegacyEvolution(val evolutionPaths: List<List<String>>)
 }
 
 private class FavoritesDatabase(context: Context) : SQLiteOpenHelper(context, "favorites.db", null, 1) {

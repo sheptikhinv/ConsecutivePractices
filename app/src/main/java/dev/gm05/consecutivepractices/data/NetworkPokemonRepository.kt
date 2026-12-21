@@ -1,11 +1,13 @@
 package dev.gm05.consecutivepractices.data
 
 import dev.gm05.consecutivepractices.domain.CatalogFilters
+import dev.gm05.consecutivepractices.domain.EvolutionStage
 import dev.gm05.consecutivepractices.domain.Pokemon
 import dev.gm05.consecutivepractices.domain.PokemonPage
 import dev.gm05.consecutivepractices.domain.PokemonRepository
 import dev.gm05.consecutivepractices.domain.PokemonStats
 import dev.gm05.consecutivepractices.domain.PokemonSummary
+import dev.gm05.consecutivepractices.domain.pokemonDisplayName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -14,6 +16,7 @@ import kotlinx.coroutines.withContext
 
 private const val INDEX_PAGE_SIZE = 2000
 private const val ALTERNATE_FORM_START = 10000
+private const val SPRITE_DIRECTORY = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
 private val nameSeparator = Regex("[\\s-]+")
 
 internal class NetworkPokemonRepository(private val api: PokeApi) : PokemonRepository {
@@ -87,10 +90,17 @@ internal class NetworkPokemonRepository(private val api: PokeApi) : PokemonRepos
         } while (page.next != null && page.results.isNotEmpty())
     }
 
-    override suspend fun getPokemon(id: Int): Pokemon = withContext(Dispatchers.IO) {
-        val pokemon = api.getPokemon(id)
-        val species = api.getSpecies(pokemon.species.name)
-        val evolution = species.evolutionChain?.let { api.getEvolution(it.url).chain.paths() }.orEmpty()
+    override suspend fun getPokemon(key: String): Pokemon = withContext(Dispatchers.IO) {
+        val id = key.toIntOrNull()
+        val (pokemon, species) = if (id == null) {
+            val species = api.getSpecies(key)
+            val defaultForm = species.varieties.first { it.isDefault }
+            api.getPokemon(defaultForm.pokemon.url) to species
+        } else {
+            val pokemon = api.getPokemon(id)
+            pokemon to api.getSpecies(pokemon.species.name)
+        }
+        val evolution = species.evolutionChain?.let { api.getEvolution(it.url).chain.toStage() }
         val stats = pokemon.stats.associate { it.stat.name to it.baseStat }
 
         Pokemon(
@@ -105,23 +115,22 @@ internal class NetworkPokemonRepository(private val api: PokeApi) : PokemonRepos
                 specialDefense = stats.getValue("special-defense"),
                 speed = stats.getValue("speed"),
             ),
-            evolutionPaths = evolution,
+            species = pokemon.species.name,
+            isDefaultForm = pokemon.isDefault,
+            evolution = evolution,
         )
     }
 
     private fun PokemonDto.toSummary() = PokemonSummary(
         id = id,
-        name = name.displayName(),
+        name = name.pokemonDisplayName(),
         spriteUrl = sprites.frontDefault,
         types = types.sortedBy { it.slot }.map { it.type.name },
     )
 
-    private fun EvolutionLinkDto.paths(): List<List<String>> {
-        val name = species.name.displayName()
-        if (evolvesTo.isEmpty()) return listOf(listOf(name))
-        return evolvesTo.flatMap { child -> child.paths().map { path -> listOf(name) + path } }
-    }
-
-    private fun String.displayName(): String =
-        replace('-', ' ').replaceFirstChar { it.titlecase() }
+    private fun EvolutionLinkDto.toStage(): EvolutionStage = EvolutionStage(
+        species = species.name,
+        spriteUrl = "$SPRITE_DIRECTORY/${species.id}.png",
+        evolvesTo = evolvesTo.map { it.toStage() },
+    )
 }

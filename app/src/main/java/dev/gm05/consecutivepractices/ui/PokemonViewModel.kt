@@ -11,6 +11,7 @@ import dev.gm05.consecutivepractices.domain.GetPokemon
 import dev.gm05.consecutivepractices.domain.GetPokemonPage
 import dev.gm05.consecutivepractices.domain.Pokemon
 import dev.gm05.consecutivepractices.domain.PokemonSummary
+import dev.gm05.consecutivepractices.domain.pokemonSlug
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -36,8 +37,6 @@ sealed interface DetailsState {
     data class Loaded(val pokemon: Pokemon, val savedSprite: ByteArray? = null) : DetailsState
 }
 
-data class PokemonDetailsRequest(val id: Int, val state: DetailsState)
-
 internal sealed interface FavoritesState {
     data object Loading : FavoritesState
     data object Error : FavoritesState
@@ -56,7 +55,7 @@ internal class PokemonViewModel(
     val filters = filterCache.filters
     private var catalogJob: Job? = null
 
-    private val _details = MutableStateFlow<PokemonDetailsRequest?>(null)
+    private val _details = MutableStateFlow<Map<String, DetailsState>>(emptyMap())
     val details = _details.asStateFlow()
     private var detailsJob: Job? = null
 
@@ -119,26 +118,33 @@ internal class PokemonViewModel(
         }
     }
 
-    fun selectPokemon(id: Int) {
-        if (_details.value?.id != id) loadPokemon(id)
+    fun selectPokemon(key: String) {
+        if (_details.value[key] !is DetailsState.Loaded) loadPokemon(key)
     }
 
-    fun loadPokemon(id: Int) {
+    fun loadPokemon(key: String) {
         detailsJob?.cancel()
-        _details.value = PokemonDetailsRequest(id, DetailsState.Loading)
+        _details.update { it + (key to DetailsState.Loading) }
 
         detailsJob = viewModelScope.launch {
             val state = try {
                 val favorites = _favorites.first { it != FavoritesState.Loading } as? FavoritesState.Loaded
-                val saved = favorites?.entries?.firstOrNull { it.pokemon.summary.id == id }
-                if (saved == null) DetailsState.Loaded(getPokemon(id))
+                val id = key.toIntOrNull()
+                val saved = favorites?.entries?.firstOrNull { (pokemon) ->
+                    if (id != null) {
+                        pokemon.summary.id == id
+                    } else {
+                        (pokemon.isDefaultForm && pokemon.species == key) || pokemon.summary.name.pokemonSlug() == key
+                    }
+                }
+                if (saved == null) DetailsState.Loaded(getPokemon(key))
                 else DetailsState.Loaded(saved.pokemon, saved.sprite)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 DetailsState.Error
             }
-            _details.value = PokemonDetailsRequest(id, state)
+            _details.update { it + (key to state) }
         }
     }
 

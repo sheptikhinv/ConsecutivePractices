@@ -6,5 +6,5 @@ class GetPokemonPage(private val repository: PokemonRepository) {
 }
 
 class GetPokemon(private val repository: PokemonRepository) {
-    suspend operator fun invoke(id: Int): Pokemon = repository.getPokemon(id)
+    suspend operator fun invoke(key: String): Pokemon = repository.getPokemon(key)
 }

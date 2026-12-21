@@ -1,5 +1,6 @@
 package dev.gm05.consecutivepractices.ui
 
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -38,10 +40,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.gm05.consecutivepractices.R
+import dev.gm05.consecutivepractices.domain.pokemonDisplayName
 
-private const val POKEMON_ID = "pokemonId"
-private const val DETAILS = "pokemon/{$POKEMON_ID}"
+private const val POKEMON_KEY = "pokemonId"
+private const val DETAILS = "pokemon/{$POKEMON_KEY}"
 private const val FILTERS = "filters"
+
+private fun NavBackStackEntry.pokemonKey(): String? =
+    arguments?.getString(POKEMON_KEY) ?: arguments?.getInt(POKEMON_KEY)?.takeIf { it > 0 }?.toString()
 
 private enum class PokedexTab(
     val route: String,
@@ -69,9 +75,9 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
     val currentTab = PokedexTab.entries.firstOrNull { it.route == currentRoute }
     val showDetails = currentRoute == DETAILS
     val showFilters = currentRoute == FILTERS
-    val pokemonId = entry?.arguments?.getInt(POKEMON_ID)
-    val detailState = details?.takeIf { it.id == pokemonId }?.state
-    val loadedDetails = detailState as? DetailsState.Loaded
+    val pokemonKey = entry?.pokemonKey()
+    val loadedDetails = details[pokemonKey] as? DetailsState.Loaded
+    val pokemonId = loadedDetails?.pokemon?.summary?.id ?: pokemonKey?.toIntOrNull()
     val loadedFavorites = favorites as? FavoritesState.Loaded
     val favorite = loadedFavorites?.entries?.firstOrNull { it.pokemon.summary.id == pokemonId }
     val title = when {
@@ -79,12 +85,19 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
         showDetails -> loadedDetails?.pokemon?.summary?.name
                 ?: favorite?.pokemon?.summary?.name
                 ?: catalog.pokemon.firstOrNull { it.id == pokemonId }?.name
+                ?: pokemonKey?.takeIf { pokemonId == null }?.pokemonDisplayName()
                 ?: stringResource(R.string.pokemon_details)
         else -> stringResource((currentTab ?: PokedexTab.CATALOG).title)
     }
 
-    fun openPokemon(id: Int) {
-        navController.navigate("pokemon/$id") { launchSingleTop = true }
+    fun openPokemon(key: String) {
+        if (navController.currentBackStackEntry?.pokemonKey() != key) {
+            navController.navigate("pokemon/${Uri.encode(key)}")
+        }
+    }
+
+    LaunchedEffect(pokemonKey) {
+        if (pokemonKey != null) viewModel.selectPokemon(pokemonKey)
     }
 
     LaunchedEffect(catalog.refreshFailed, refreshError) {
@@ -181,12 +194,12 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
                         filtered = filters.isActive,
                         onLoadNextPage = viewModel::loadNextPage,
                         onRefresh = viewModel::refreshCatalog,
-                        onPokemonClick = ::openPokemon,
+                        onPokemonClick = { openPokemon(it.toString()) },
                     )
                 }
             }
             composable(PokedexTab.FAVORITES.route) {
-                FavoritePokemonList(favorites, viewModel::loadFavorites, ::openPokemon)
+                FavoritePokemonList(favorites, viewModel::loadFavorites) { openPokemon(it.toString()) }
             }
             composable(PokedexTab.PROFILE.route) {
                 Placeholder(R.string.profile_placeholder)
@@ -199,20 +212,22 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
             }
             composable(
                 route = DETAILS,
-                arguments = listOf(navArgument(POKEMON_ID) { type = NavType.IntType }),
+                arguments = listOf(navArgument(POKEMON_KEY) { type = NavType.StringType }),
             ) { detailEntry ->
-                val id = requireNotNull(detailEntry.arguments).getInt(POKEMON_ID)
-                LaunchedEffect(id) { viewModel.selectPokemon(id) }
-                when (val state = details?.takeIf { it.id == id }?.state) {
+                val key = requireNotNull(detailEntry.pokemonKey())
+                when (val state = details[key]) {
                     null, DetailsState.Loading -> LoadingPokemon(Modifier.fillMaxSize())
                     DetailsState.Error -> PokemonLoadError(
                         message = R.string.pokemon_details_error,
-                        onRetry = { viewModel.loadPokemon(id) },
+                        onRetry = { viewModel.loadPokemon(key) },
                         modifier = Modifier.fillMaxSize(),
                     )
                     is DetailsState.Loaded -> {
-                        val sprite = favorite?.sprite ?: state.savedSprite ?: state.pokemon.summary.spriteUrl
-                        PokemonDetails(state.pokemon, sprite)
+                        val saved = loadedFavorites?.entries?.firstOrNull {
+                            it.pokemon.summary.id == state.pokemon.summary.id
+                        }
+                        val sprite = saved?.sprite ?: state.savedSprite ?: state.pokemon.summary.spriteUrl
+                        PokemonDetails(state.pokemon, sprite, onEvolutionClick = ::openPokemon)
                     }
                 }
             }

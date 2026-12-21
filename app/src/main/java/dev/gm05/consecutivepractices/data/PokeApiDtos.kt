@@ -29,6 +29,7 @@ internal data class PokemonDto(
     val types: List<PokemonTypeDto>,
     val stats: List<PokemonStatDto>,
     val species: NamedResourceDto,
+    @SerializedName("is_default") val isDefault: Boolean,
 )
 
 internal data class SpritesDto(@SerializedName("front_default") val frontDefault: String?)
@@ -42,6 +43,12 @@ internal data class PokemonStatDto(
 
 internal data class PokemonSpeciesDto(
     @SerializedName("evolution_chain") val evolutionChain: ResourceDto?,
+    val varieties: List<PokemonVarietyDto>,
+)
+
+internal data class PokemonVarietyDto(
+    @SerializedName("is_default") val isDefault: Boolean,
+    val pokemon: NamedResourceDto,
 )
 
 internal data class ResourceDto(val url: String)

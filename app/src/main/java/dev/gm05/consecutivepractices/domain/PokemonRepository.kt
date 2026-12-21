@@ -7,5 +7,5 @@ interface PokemonRepository {
         refresh: Boolean,
         filters: CatalogFilters,
     ): PokemonPage
-    suspend fun getPokemon(id: Int): Pokemon
+    suspend fun getPokemon(key: String): Pokemon
 }

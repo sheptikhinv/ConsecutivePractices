@@ -39,6 +39,8 @@
     <string name="stat_special_defense">Спецзащита</string>
     <string name="stat_speed">Скорость</string>
     <string name="evolution">Эволюция</string>
+    <string name="evolution_none">У этого покемона нет эволюций</string>
+    <string name="evolution_current">Текущий покемон</string>
     <string name="type_grass">Травяной</string>
     <string name="type_poison">Ядовитый</string>
     <string name="type_fire">Огненный</string>

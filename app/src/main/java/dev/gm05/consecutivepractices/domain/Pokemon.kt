@@ -12,8 +12,24 @@ data class Pokemon(
     val heightDm: Int,
     val weightHg: Int,
     val stats: PokemonStats,
-    val evolutionPaths: List<List<String>>,
+    val species: String? = null,
+    val isDefaultForm: Boolean = false,
+    val evolution: EvolutionStage? = null,
 )
+
+data class EvolutionStage(
+    val species: String,
+    val spriteUrl: String?,
+    val evolvesTo: List<EvolutionStage>,
+) {
+    val name: String
+        get() = species.pokemonDisplayName()
+}
+
+internal fun String.pokemonDisplayName(): String =
+    replace('-', ' ').replaceFirstChar { it.titlecase() }
+
+internal fun String.pokemonSlug(): String = lowercase().replace(' ', '-')
 
 data class PokemonStats(
     val hp: Int,
