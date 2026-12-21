@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import dev.gm05.consecutivepractices.R
 import dev.gm05.consecutivepractices.data.TrainerPortfolioDownloader
 import dev.gm05.consecutivepractices.data.TrainerProfileStorage
+import dev.gm05.consecutivepractices.data.TrainerReminder
+import dev.gm05.consecutivepractices.domain.ReminderTime
 import dev.gm05.consecutivepractices.domain.TrainerProfile
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +30,7 @@ internal sealed interface TrainerProfileEvent {
 internal class TrainerProfileViewModel(
     private val storage: TrainerProfileStorage,
     private val downloader: TrainerPortfolioDownloader,
+    private val reminder: TrainerReminder,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private val _profile = MutableStateFlow(storage.read())
@@ -41,6 +44,10 @@ internal class TrainerProfileViewModel(
     val draftAvatar = _draftAvatar.asStateFlow()
     private val _invalidUrl = MutableStateFlow(false)
     val invalidUrl = _invalidUrl.asStateFlow()
+    private val _draftReminderTime = savedState.getMutableStateFlow("draftReminderTime", "")
+    val draftReminderTime = _draftReminderTime.asStateFlow()
+    private val _reminderError = MutableStateFlow<Int?>(null)
+    val reminderError = _reminderError.asStateFlow()
 
     private val _editingBusy = MutableStateFlow(false)
     val editingBusy = _editingBusy.asStateFlow()
@@ -56,6 +63,7 @@ internal class TrainerProfileViewModel(
         _draftName.value = saved.fullName
         _draftUrl.value = saved.portfolioUrl
         _draftAvatar.value = saved.avatarUri
+        changeReminderTime(saved.reminderTime)
         _invalidUrl.value = false
     }
 
@@ -67,6 +75,32 @@ internal class TrainerProfileViewModel(
         _draftUrl.value = url
         _invalidUrl.value = false
     }
+
+    fun changeReminderTime(time: String) {
+        _draftReminderTime.value = time
+        validateReminderTime()
+    }
+
+    fun validateReminderTime(): Long? {
+        val timeMillis = ReminderTime.parse(draftReminderTime.value)?.todayMillis()
+        _reminderError.value = when {
+            timeMillis == null -> R.string.trainer_reminder_format
+            timeMillis <= System.currentTimeMillis() -> R.string.trainer_reminder_past
+            else -> null
+        }
+        return timeMillis.takeIf { reminderError.value == null }
+    }
+
+    fun validateDraft(): Long? {
+        val url = draftUrl.value.trim()
+        _invalidUrl.value = url.isNotEmpty() && !downloader.isValidUrl(url)
+        val timeMillis = validateReminderTime()
+        return timeMillis.takeUnless { invalidUrl.value }
+    }
+
+    fun canScheduleReminder(): Boolean = reminder.canSchedule()
+
+    fun reminderNotificationsEnabled(): Boolean = reminder.notificationsEnabled()
 
     fun importPhoto(uri: Uri) {
         edit(R.string.trainer_avatar_error) {
@@ -104,16 +138,36 @@ internal class TrainerProfileViewModel(
     }
 
     fun save() {
-        val url = draftUrl.value.trim()
-        if (url.isNotEmpty() && !downloader.isValidUrl(url)) {
-            _invalidUrl.value = true
+        val timeMillis = validateDraft() ?: return
+        if (!reminder.notificationsEnabled()) {
+            showMessage(R.string.trainer_reminder_notifications_permission)
             return
         }
-        val draft = TrainerProfile(draftName.value.trim(), draftAvatar.value, url)
+        if (!reminder.canSchedule()) {
+            showMessage(R.string.trainer_reminder_alarm_permission)
+            return
+        }
+        val draft = TrainerProfile(
+            fullName = draftName.value.trim(),
+            avatarUri = draftAvatar.value,
+            portfolioUrl = draftUrl.value.trim(),
+            reminderTime = draftReminderTime.value,
+        )
         edit(R.string.trainer_save_error) {
             val saved = withContext(Dispatchers.IO) { storage.save(draft) }
             discardDraftPhoto()
             _profile.value = saved
+            _draftAvatar.value = saved.avatarUri
+            if (timeMillis <= System.currentTimeMillis()) {
+                validateReminderTime()
+                return@edit
+            }
+            try {
+                reminder.schedule(timeMillis, saved.fullName)
+            } catch (_: SecurityException) {
+                showMessage(R.string.trainer_reminder_schedule_error)
+                return@edit
+            }
             _events.send(TrainerProfileEvent.Saved)
         }
     }

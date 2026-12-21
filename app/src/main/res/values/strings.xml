@@ -19,6 +19,17 @@
     <string name="trainer_avatar_error">Не удалось загрузить фото</string>
     <string name="trainer_save">Готово</string>
     <string name="trainer_save_error">Не удалось сохранить профиль</string>
+    <string name="trainer_reminder_time">Время напоминания</string>
+    <string name="trainer_reminder_format">Введите время в формате HH:mm</string>
+    <string name="trainer_reminder_past">Выберите время, которое ещё не наступило сегодня</string>
+    <string name="trainer_reminder_pick_time">Выбрать время на часах</string>
+    <string name="trainer_reminder_channel">Напоминания тренера</string>
+    <string name="trainer_reminder_message">Время ловить покемонов!</string>
+    <string name="trainer_reminder_message_named">%1$s, время ловить покемонов!</string>
+    <string name="trainer_reminder_alarm_permission">Разрешите точные напоминания в настройках</string>
+    <string name="trainer_reminder_notifications_permission">Разрешите уведомления Покедекса в настройках</string>
+    <string name="trainer_reminder_settings">Настройки</string>
+    <string name="trainer_reminder_schedule_error">Не удалось поставить напоминание. Сохраните профиль ещё раз</string>
     <string name="trainer_portfolio">Портфолио тренера</string>
     <string name="trainer_portfolio_url">Ссылка на портфолио (PDF)</string>
     <string name="trainer_portfolio_empty">Добавьте ссылку на PDF с портфолио в редакторе профиля</string>

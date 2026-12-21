@@ -30,6 +30,7 @@ internal class TrainerProfileStorage(private val context: Context) {
             fullName = json.optString("fullName"),
             avatarUri = json.optString("avatarUri").ifEmpty { null },
             portfolioUrl = json.optString("portfolioUrl"),
+            reminderTime = json.optString("reminderTime"),
         )
     }
 
@@ -74,6 +75,7 @@ internal class TrainerProfileStorage(private val context: Context) {
             .put("fullName", profile.fullName)
             .put("avatarUri", profile.avatarUri)
             .put("portfolioUrl", profile.portfolioUrl)
+            .put("reminderTime", profile.reminderTime)
         val output = profileFile.startWrite()
         try {
             output.write(json.toString().encodeToByteArray())
