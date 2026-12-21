@@ -6,7 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -14,8 +13,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import dev.gm05.consecutivepractices.MainActivity
-import dev.gm05.consecutivepractices.R
+import dev.gm05.consecutivepractices.profile.R
 
 private const val CHANNEL_ID = "trainer_reminders"
 private const val REMINDER_ID = 1
@@ -67,15 +65,12 @@ class TrainerReminderReceiver : BroadcastReceiver() {
         val name = intent.getStringExtra(TRAINER_NAME).orEmpty()
         val text = if (name.isBlank()) context.getString(R.string.trainer_reminder_message)
         else context.getString(R.string.trainer_reminder_message_named, name)
-        val openApp = PendingIntent.getActivity(
-            context,
-            REMINDER_ID,
-            Intent.makeMainActivity(ComponentName(context, MainActivity::class.java)),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
+        val openApp = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launchIntent ->
+            PendingIntent.getActivity(context, REMINDER_ID, launchIntent, PendingIntent.FLAG_IMMUTABLE)
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(context.applicationInfo.loadLabel(context.packageManager))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

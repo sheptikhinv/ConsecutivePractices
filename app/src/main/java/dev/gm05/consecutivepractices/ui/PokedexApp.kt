@@ -1,7 +1,5 @@
 package dev.gm05.consecutivepractices.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -26,8 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,8 +36,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.gm05.consecutivepractices.R
+import dev.gm05.consecutivepractices.profile.R as ProfileR
 import dev.gm05.consecutivepractices.domain.pokemonDisplayName
-import kotlinx.coroutines.launch
 
 private const val POKEMON_KEY = "pokemonId"
 private const val DETAILS = "pokemon/{$POKEMON_KEY}"
@@ -58,23 +54,19 @@ private enum class PokedexTab(
 ) {
     CATALOG("catalog", R.string.app_name, R.drawable.ic_catalog),
     FAVORITES("favorites", R.string.tab_favorites, R.drawable.ic_favorite),
-    PROFILE("profile", R.string.tab_profile, R.drawable.ic_profile),
+    PROFILE("profile", R.string.tab_profile, ProfileR.drawable.ic_profile),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PokedexApp(viewModel: PokemonViewModel, trainerViewModel: TrainerProfileViewModel) {
     val navController = rememberNavController()
-    val context = LocalContext.current
-    val resources = LocalResources.current
     val entry by navController.currentBackStackEntryAsState()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val details by viewModel.details.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
-    val trainerProfile by trainerViewModel.profile.collectAsStateWithLifecycle()
     val profileEditingBusy by trainerViewModel.editingBusy.collectAsStateWithLifecycle()
-    val portfolioDownloading by trainerViewModel.downloading.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
     val refreshError = stringResource(R.string.pokemon_refresh_error)
     val favoriteError = stringResource(R.string.favorite_save_error)
@@ -89,7 +81,7 @@ internal fun PokedexApp(viewModel: PokemonViewModel, trainerViewModel: TrainerPr
     val loadedFavorites = favorites as? FavoritesState.Loaded
     val favorite = loadedFavorites?.entries?.firstOrNull { it.pokemon.summary.id == pokemonId }
     val title = when {
-        showProfileEditor -> stringResource(R.string.trainer_edit)
+        showProfileEditor -> stringResource(ProfileR.string.trainer_edit)
         showFilters -> stringResource(R.string.catalog_filters)
         showDetails -> loadedDetails?.pokemon?.summary?.name
                 ?: favorite?.pokemon?.summary?.name
@@ -123,32 +115,14 @@ internal fun PokedexApp(viewModel: PokemonViewModel, trainerViewModel: TrainerPr
     LaunchedEffect(viewModel, favoriteError) {
         viewModel.favoriteErrors.collect { snackbarHost.showSnackbar(favoriteError) }
     }
-    LaunchedEffect(trainerViewModel, context, resources) {
-        trainerViewModel.events.collect { event ->
-            when (event) {
-                TrainerProfileEvent.Saved -> {
-                    if (navController.currentDestination?.route == EDIT_PROFILE) navController.popBackStack()
-                }
-                is TrainerProfileEvent.Message -> launch {
-                    snackbarHost.showSnackbar(resources.getString(event.text))
-                }
-                is TrainerProfileEvent.OpenPortfolio -> {
-                    if (navController.currentDestination?.route == PokedexTab.PROFILE.route) {
-                        val intent = Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(event.uri, "application/pdf")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        try {
-                            context.startActivity(intent)
-                        } catch (_: ActivityNotFoundException) {
-                            launch {
-                                snackbarHost.showSnackbar(resources.getString(R.string.trainer_pdf_viewer_unavailable))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    TrainerProfileEffects(
+        viewModel = trainerViewModel,
+        onSaved = {
+            if (navController.currentDestination?.route == EDIT_PROFILE) navController.popBackStack()
+        },
+        isProfileVisible = { navController.currentDestination?.route == PokedexTab.PROFILE.route },
+        showMessage = { snackbarHost.showSnackbar(it) },
+    )
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHost) },
@@ -178,7 +152,7 @@ internal fun PokedexApp(viewModel: PokemonViewModel, trainerViewModel: TrainerPr
                         }) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_edit),
-                                contentDescription = stringResource(R.string.trainer_edit),
+                                contentDescription = stringResource(ProfileR.string.trainer_edit),
                             )
                         }
                     }
@@ -258,7 +232,7 @@ internal fun PokedexApp(viewModel: PokemonViewModel, trainerViewModel: TrainerPr
                 FavoritePokemonList(favorites, viewModel::loadFavorites) { openPokemon(it.toString()) }
             }
             composable(PokedexTab.PROFILE.route) {
-                TrainerProfileScreen(trainerProfile, portfolioDownloading, trainerViewModel::openPortfolio)
+                TrainerProfileScreen(trainerViewModel)
             }
             composable(EDIT_PROFILE) {
                 BackHandler {

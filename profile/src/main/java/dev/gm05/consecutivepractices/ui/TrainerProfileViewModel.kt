@@ -1,12 +1,16 @@
 package dev.gm05.consecutivepractices.ui
 
+import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewModelScope
-import dev.gm05.consecutivepractices.R
+import dev.gm05.consecutivepractices.profile.R
 import dev.gm05.consecutivepractices.data.TrainerPortfolioDownloader
 import dev.gm05.consecutivepractices.data.TrainerProfileStorage
 import dev.gm05.consecutivepractices.data.TrainerReminder
@@ -27,35 +31,49 @@ internal sealed interface TrainerProfileEvent {
     data object Saved : TrainerProfileEvent
 }
 
-internal class TrainerProfileViewModel(
+class TrainerProfileViewModel private constructor(
     private val storage: TrainerProfileStorage,
     private val downloader: TrainerPortfolioDownloader,
     private val reminder: TrainerReminder,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
+    companion object {
+        fun factory(context: Context) = viewModelFactory {
+            val applicationContext = context.applicationContext
+            initializer {
+                TrainerProfileViewModel(
+                    TrainerProfileStorage(applicationContext),
+                    TrainerPortfolioDownloader(applicationContext),
+                    TrainerReminder(applicationContext),
+                    createSavedStateHandle(),
+                )
+            }
+        }
+    }
+
     private val _profile = MutableStateFlow(storage.read())
-    val profile = _profile.asStateFlow()
+    internal val profile = _profile.asStateFlow()
 
     private val _draftName = savedState.getMutableStateFlow("draftName", "")
-    val draftName = _draftName.asStateFlow()
+    internal val draftName = _draftName.asStateFlow()
     private val _draftUrl = savedState.getMutableStateFlow("draftUrl", "")
-    val draftUrl = _draftUrl.asStateFlow()
+    internal val draftUrl = _draftUrl.asStateFlow()
     private val _draftAvatar = savedState.getMutableStateFlow<String?>("draftAvatar", null)
-    val draftAvatar = _draftAvatar.asStateFlow()
+    internal val draftAvatar = _draftAvatar.asStateFlow()
     private val _invalidUrl = MutableStateFlow(false)
-    val invalidUrl = _invalidUrl.asStateFlow()
+    internal val invalidUrl = _invalidUrl.asStateFlow()
     private val _draftReminderTime = savedState.getMutableStateFlow("draftReminderTime", "")
-    val draftReminderTime = _draftReminderTime.asStateFlow()
+    internal val draftReminderTime = _draftReminderTime.asStateFlow()
     private val _reminderError = MutableStateFlow<Int?>(null)
-    val reminderError = _reminderError.asStateFlow()
+    internal val reminderError = _reminderError.asStateFlow()
 
     private val _editingBusy = MutableStateFlow(false)
     val editingBusy = _editingBusy.asStateFlow()
     private val _downloading = MutableStateFlow(false)
-    val downloading = _downloading.asStateFlow()
+    internal val downloading = _downloading.asStateFlow()
 
     private val _events = Channel<TrainerProfileEvent>(Channel.BUFFERED)
-    val events = _events.receiveAsFlow()
+    internal val events = _events.receiveAsFlow()
 
     fun startEditing() {
         discardDraftPhoto()
@@ -67,21 +85,21 @@ internal class TrainerProfileViewModel(
         _invalidUrl.value = false
     }
 
-    fun changeName(name: String) {
+    internal fun changeName(name: String) {
         _draftName.value = name
     }
 
-    fun changeUrl(url: String) {
+    internal fun changeUrl(url: String) {
         _draftUrl.value = url
         _invalidUrl.value = false
     }
 
-    fun changeReminderTime(time: String) {
+    internal fun changeReminderTime(time: String) {
         _draftReminderTime.value = time
         validateReminderTime()
     }
 
-    fun validateReminderTime(): Long? {
+    internal fun validateReminderTime(): Long? {
         val timeMillis = ReminderTime.parse(draftReminderTime.value)?.todayMillis()
         _reminderError.value = when {
             timeMillis == null -> R.string.trainer_reminder_format
@@ -91,25 +109,25 @@ internal class TrainerProfileViewModel(
         return timeMillis.takeIf { reminderError.value == null }
     }
 
-    fun validateDraft(): Long? {
+    internal fun validateDraft(): Long? {
         val url = draftUrl.value.trim()
         _invalidUrl.value = url.isNotEmpty() && !downloader.isValidUrl(url)
         val timeMillis = validateReminderTime()
         return timeMillis.takeUnless { invalidUrl.value }
     }
 
-    fun canScheduleReminder(): Boolean = reminder.canSchedule()
+    internal fun canScheduleReminder(): Boolean = reminder.canSchedule()
 
-    fun reminderNotificationsEnabled(): Boolean = reminder.notificationsEnabled()
+    internal fun reminderNotificationsEnabled(): Boolean = reminder.notificationsEnabled()
 
-    fun importPhoto(uri: Uri) {
+    internal fun importPhoto(uri: Uri) {
         edit(R.string.trainer_avatar_error) {
             val photo = withContext(Dispatchers.IO) { storage.importPhoto(uri) }
             replaceDraftPhoto(photo)
         }
     }
 
-    fun prepareCamera(): Uri? = try {
+    internal fun prepareCamera(): Uri? = try {
         cancelCamera()
         storage.createCameraPhoto().also { savedState["cameraPhoto"] = it.toString() }
     } catch (_: IOException) {
@@ -117,7 +135,7 @@ internal class TrainerProfileViewModel(
         null
     }
 
-    fun receiveCameraPhoto(taken: Boolean) {
+    internal fun receiveCameraPhoto(taken: Boolean) {
         val photo = takePendingCameraPhoto() ?: return
         if (taken && storage.hasPhoto(photo)) {
             replaceDraftPhoto(photo)
@@ -127,7 +145,7 @@ internal class TrainerProfileViewModel(
         }
     }
 
-    fun cancelCamera() {
+    internal fun cancelCamera() {
         takePendingCameraPhoto()?.let(storage::discardPhoto)
     }
 
@@ -137,7 +155,7 @@ internal class TrainerProfileViewModel(
         _draftAvatar.value = null
     }
 
-    fun save() {
+    internal fun save() {
         val timeMillis = validateDraft() ?: return
         if (!reminder.notificationsEnabled()) {
             showMessage(R.string.trainer_reminder_notifications_permission)
@@ -172,7 +190,7 @@ internal class TrainerProfileViewModel(
         }
     }
 
-    fun openPortfolio() {
+    internal fun openPortfolio() {
         val url = profile.value.portfolioUrl
         if (_downloading.value || url.isBlank()) return
         _downloading.value = true
@@ -188,7 +206,7 @@ internal class TrainerProfileViewModel(
         }
     }
 
-    fun showMessage(@StringRes text: Int) {
+    internal fun showMessage(@StringRes text: Int) {
         _events.trySend(TrainerProfileEvent.Message(text))
     }
 

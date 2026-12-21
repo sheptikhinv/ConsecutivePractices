@@ -57,18 +57,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import dev.gm05.consecutivepractices.R
+import dev.gm05.consecutivepractices.profile.R
 import dev.gm05.consecutivepractices.domain.ReminderTime
-import dev.gm05.consecutivepractices.domain.TrainerProfile
 import java.util.Calendar
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun TrainerProfileScreen(
-    profile: TrainerProfile,
-    downloading: Boolean,
-    onOpenPortfolio: () -> Unit,
-) {
+fun TrainerProfileScreen(viewModel: TrainerProfileViewModel) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val downloading by viewModel.downloading.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -99,7 +96,7 @@ internal fun TrainerProfileScreen(
             )
         } else {
             Button(
-                onClick = onOpenPortfolio,
+                onClick = viewModel::openPortfolio,
                 enabled = !downloading,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -118,7 +115,7 @@ internal fun TrainerProfileScreen(
 }
 
 @Composable
-internal fun EditTrainerProfileScreen(viewModel: TrainerProfileViewModel) {
+fun EditTrainerProfileScreen(viewModel: TrainerProfileViewModel) {
     val name by viewModel.draftName.collectAsStateWithLifecycle()
     val url by viewModel.draftUrl.collectAsStateWithLifecycle()
     val avatar by viewModel.draftAvatar.collectAsStateWithLifecycle()
