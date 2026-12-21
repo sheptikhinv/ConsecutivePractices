@@ -1,9 +1,11 @@
 package dev.gm05.consecutivepractices.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
@@ -11,7 +13,6 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -24,12 +25,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -41,10 +41,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.gm05.consecutivepractices.R
 import dev.gm05.consecutivepractices.domain.pokemonDisplayName
+import kotlinx.coroutines.launch
 
 private const val POKEMON_KEY = "pokemonId"
 private const val DETAILS = "pokemon/{$POKEMON_KEY}"
 private const val FILTERS = "filters"
+private const val EDIT_PROFILE = "profile/edit"
 
 private fun NavBackStackEntry.pokemonKey(): String? =
     arguments?.getString(POKEMON_KEY) ?: arguments?.getInt(POKEMON_KEY)?.takeIf { it > 0 }?.toString()
@@ -61,13 +63,18 @@ private enum class PokedexTab(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PokedexApp(viewModel: PokemonViewModel) {
+internal fun PokedexApp(viewModel: PokemonViewModel, trainerViewModel: TrainerProfileViewModel) {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val resources = LocalResources.current
     val entry by navController.currentBackStackEntryAsState()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val details by viewModel.details.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val trainerProfile by trainerViewModel.profile.collectAsStateWithLifecycle()
+    val profileEditingBusy by trainerViewModel.editingBusy.collectAsStateWithLifecycle()
+    val portfolioDownloading by trainerViewModel.downloading.collectAsStateWithLifecycle()
     val snackbarHost = remember { SnackbarHostState() }
     val refreshError = stringResource(R.string.pokemon_refresh_error)
     val favoriteError = stringResource(R.string.favorite_save_error)
@@ -75,12 +82,14 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
     val currentTab = PokedexTab.entries.firstOrNull { it.route == currentRoute }
     val showDetails = currentRoute == DETAILS
     val showFilters = currentRoute == FILTERS
+    val showProfileEditor = currentRoute == EDIT_PROFILE
     val pokemonKey = entry?.pokemonKey()
     val loadedDetails = details[pokemonKey] as? DetailsState.Loaded
     val pokemonId = loadedDetails?.pokemon?.summary?.id ?: pokemonKey?.toIntOrNull()
     val loadedFavorites = favorites as? FavoritesState.Loaded
     val favorite = loadedFavorites?.entries?.firstOrNull { it.pokemon.summary.id == pokemonId }
     val title = when {
+        showProfileEditor -> stringResource(R.string.trainer_edit)
         showFilters -> stringResource(R.string.catalog_filters)
         showDetails -> loadedDetails?.pokemon?.summary?.name
                 ?: favorite?.pokemon?.summary?.name
@@ -96,6 +105,11 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
         }
     }
 
+    fun closeProfileEditor() {
+        trainerViewModel.discardDraftPhoto()
+        navController.popBackStack()
+    }
+
     LaunchedEffect(pokemonKey) {
         if (pokemonKey != null) viewModel.selectPokemon(pokemonKey)
     }
@@ -109,6 +123,32 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
     LaunchedEffect(viewModel, favoriteError) {
         viewModel.favoriteErrors.collect { snackbarHost.showSnackbar(favoriteError) }
     }
+    LaunchedEffect(trainerViewModel, context, resources) {
+        trainerViewModel.events.collect { event ->
+            when (event) {
+                TrainerProfileEvent.Saved -> {
+                    if (navController.currentDestination?.route == EDIT_PROFILE) navController.popBackStack()
+                }
+                is TrainerProfileEvent.Message -> launch {
+                    snackbarHost.showSnackbar(resources.getString(event.text))
+                }
+                is TrainerProfileEvent.OpenPortfolio -> {
+                    if (navController.currentDestination?.route == PokedexTab.PROFILE.route) {
+                        val intent = Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(event.uri, "application/pdf")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        try {
+                            context.startActivity(intent)
+                        } catch (_: ActivityNotFoundException) {
+                            launch {
+                                snackbarHost.showSnackbar(resources.getString(R.string.trainer_pdf_viewer_unavailable))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHost) },
@@ -116,8 +156,13 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    if (showDetails || showFilters) {
-                        IconButton(onClick = { navController.popBackStack() }) {
+                    if (showDetails || showFilters || showProfileEditor) {
+                        IconButton(
+                            enabled = !showProfileEditor || !profileEditingBusy,
+                            onClick = {
+                                if (showProfileEditor) closeProfileEditor() else navController.popBackStack()
+                            },
+                        ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_back),
                                 contentDescription = stringResource(R.string.back),
@@ -126,6 +171,17 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
                     }
                 },
                 actions = {
+                    if (currentTab == PokedexTab.PROFILE) {
+                        IconButton(onClick = {
+                            trainerViewModel.startEditing()
+                            navController.navigate(EDIT_PROFILE) { launchSingleTop = true }
+                        }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_edit),
+                                contentDescription = stringResource(R.string.trainer_edit),
+                            )
+                        }
+                    }
                     if (currentTab == PokedexTab.CATALOG) {
                         IconButton(onClick = {
                             navController.navigate(FILTERS) { launchSingleTop = true }
@@ -160,7 +216,7 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
             )
         },
         bottomBar = {
-            if (!showDetails && !showFilters) {
+            if (!showDetails && !showFilters && !showProfileEditor) {
                 NavigationBar {
                     PokedexTab.entries.forEach { tab ->
                         NavigationBarItem(
@@ -202,7 +258,13 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
                 FavoritePokemonList(favorites, viewModel::loadFavorites) { openPokemon(it.toString()) }
             }
             composable(PokedexTab.PROFILE.route) {
-                Placeholder(R.string.profile_placeholder)
+                TrainerProfileScreen(trainerProfile, portfolioDownloading, trainerViewModel::openPortfolio)
+            }
+            composable(EDIT_PROFILE) {
+                BackHandler {
+                    if (!profileEditingBusy) closeProfileEditor()
+                }
+                EditTrainerProfileScreen(trainerViewModel)
             }
             composable(FILTERS) {
                 CatalogFilterScreen(filters) { applied ->
@@ -232,19 +294,5 @@ internal fun PokedexApp(viewModel: PokemonViewModel) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Placeholder(@StringRes message: Int) {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(message),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }
