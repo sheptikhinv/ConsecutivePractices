@@ -4,16 +4,31 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.gm05.consecutivepractices.domain.GetPokemon
+import dev.gm05.consecutivepractices.domain.GetPokemonPage
 import dev.gm05.consecutivepractices.ui.PokedexApp
+import dev.gm05.consecutivepractices.ui.PokemonViewModel
 import dev.gm05.consecutivepractices.ui.theme.ConsecutivePracticesTheme
 
 class MainActivity : ComponentActivity() {
+    private val viewModel: PokemonViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val repository = (application as PokedexApplication).pokemonRepository
+                PokemonViewModel(GetPokemonPage(repository), GetPokemon(repository))
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             ConsecutivePracticesTheme {
-                PokedexApp()
+                PokedexApp(viewModel)
             }
         }
     }

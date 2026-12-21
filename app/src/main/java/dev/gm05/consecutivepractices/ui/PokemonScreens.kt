@@ -1,6 +1,6 @@
 package dev.gm05.consecutivepractices.ui
 
-import androidx.compose.foundation.Image
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +15,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,18 +29,38 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import dev.gm05.consecutivepractices.R
-import dev.gm05.consecutivepractices.data.Pokemon
-import dev.gm05.consecutivepractices.data.PokemonType
+import dev.gm05.consecutivepractices.domain.Pokemon
+import dev.gm05.consecutivepractices.domain.PokemonSummary
 
 @Composable
-internal fun PokemonList(pokemon: List<Pokemon>, onPokemonClick: (Int) -> Unit) {
+internal fun PokemonList(
+    state: CatalogState,
+    onLoadNextPage: () -> Unit,
+    onPokemonClick: (Int) -> Unit,
+) {
+    if (state.pokemon.isEmpty()) {
+        when {
+            state.isLoading -> LoadingPokemon(Modifier.fillMaxSize())
+            state.hasError -> PokemonLoadError(
+                message = R.string.pokemon_list_error,
+                onRetry = onLoadNextPage,
+                modifier = Modifier.fillMaxSize(),
+            )
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.pokemon_list_empty))
+            }
+        }
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(pokemon, key = { it.id }) { item ->
+        items(state.pokemon, key = { it.id }) { item ->
             Card(
                 onClick = { onPokemonClick(item.id) },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -60,11 +82,48 @@ internal fun PokemonList(pokemon: List<Pokemon>, onPokemonClick: (Int) -> Unit) 
                 }
             }
         }
+        if (state.nextOffset != null) {
+            item {
+                when {
+                    state.isLoading -> LoadingPokemon(Modifier.fillMaxWidth().padding(16.dp))
+                    state.hasError -> PokemonLoadError(
+                        message = R.string.pokemon_page_error,
+                        onRetry = onLoadNextPage,
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    )
+                    else -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = onLoadNextPage) {
+                            Text(stringResource(R.string.pokemon_load_more))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LoadingPokemon(modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+internal fun PokemonLoadError(@StringRes message: Int, onRetry: () -> Unit, modifier: Modifier) {
+    Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(message))
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.retry))
+            }
+        }
     }
 }
 
 @Composable
 internal fun PokemonDetails(pokemon: Pokemon) {
+    val summary = pokemon.summary
     val stats = pokemon.stats
     val statRows = listOf(
         R.string.stat_hp to stats.hp,
@@ -89,14 +148,14 @@ internal fun PokemonDetails(pokemon: Pokemon) {
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PokemonSprite(pokemon, Modifier.size(176.dp))
+                    PokemonSprite(summary, Modifier.size(176.dp))
                     Box(modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
-                        PokemonNumber(pokemon.id)
+                        PokemonNumber(summary.id)
                     }
                 }
             }
         }
-        item { PokemonTypes(pokemon.types) }
+        item { PokemonTypes(summary.types) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Measurement(
@@ -135,20 +194,22 @@ internal fun PokemonDetails(pokemon: Pokemon) {
                 }
             }
         }
-        item {
+        if (pokemon.evolutionPaths.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.evolution), style = MaterialTheme.typography.titleMedium)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    pokemon.evolution.forEachIndexed { index, stage ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (index > 0) Text("→")
-                            Text(
-                                text = stage,
-                                fontWeight = if (stage == pokemon.name) FontWeight.Bold else FontWeight.Normal,
-                            )
+                pokemon.evolutionPaths.forEach { path ->
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        path.forEachIndexed { index, stage ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (index > 0) Text("→")
+                                Text(
+                                    text = stage,
+                                    fontWeight = if (stage == summary.name) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            }
                         }
                     }
                 }
@@ -158,9 +219,12 @@ internal fun PokemonDetails(pokemon: Pokemon) {
 }
 
 @Composable
-private fun PokemonSprite(pokemon: Pokemon, modifier: Modifier) {
-    Image(
-        painter = painterResource(pokemon.sprite),
+private fun PokemonSprite(pokemon: PokemonSummary, modifier: Modifier) {
+    val fallback = painterResource(R.drawable.ic_catalog)
+    AsyncImage(
+        model = pokemon.spriteUrl,
+        error = fallback,
+        fallback = fallback,
         contentDescription = null,
         modifier = modifier,
     )
@@ -176,7 +240,7 @@ private fun PokemonNumber(id: Int) {
 }
 
 @Composable
-private fun PokemonTypes(types: List<PokemonType>) {
+private fun PokemonTypes(types: List<String>) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -187,17 +251,29 @@ private fun PokemonTypes(types: List<PokemonType>) {
                 shape = MaterialTheme.shapes.small,
             ) {
                 val label = when (type) {
-                    PokemonType.GRASS -> R.string.type_grass
-                    PokemonType.POISON -> R.string.type_poison
-                    PokemonType.FIRE -> R.string.type_fire
-                    PokemonType.FLYING -> R.string.type_flying
-                    PokemonType.WATER -> R.string.type_water
-                    PokemonType.BUG -> R.string.type_bug
-                    PokemonType.NORMAL -> R.string.type_normal
-                    PokemonType.ELECTRIC -> R.string.type_electric
+                    "grass" -> R.string.type_grass
+                    "poison" -> R.string.type_poison
+                    "fire" -> R.string.type_fire
+                    "flying" -> R.string.type_flying
+                    "water" -> R.string.type_water
+                    "bug" -> R.string.type_bug
+                    "normal" -> R.string.type_normal
+                    "electric" -> R.string.type_electric
+                    "fighting" -> R.string.type_fighting
+                    "ground" -> R.string.type_ground
+                    "rock" -> R.string.type_rock
+                    "ghost" -> R.string.type_ghost
+                    "steel" -> R.string.type_steel
+                    "psychic" -> R.string.type_psychic
+                    "ice" -> R.string.type_ice
+                    "dragon" -> R.string.type_dragon
+                    "dark" -> R.string.type_dark
+                    "fairy" -> R.string.type_fairy
+                    "stellar" -> R.string.type_stellar
+                    else -> null
                 }
                 Text(
-                    text = stringResource(label),
+                    text = label?.let { stringResource(it) } ?: type.replaceFirstChar { it.titlecase() },
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     style = MaterialTheme.typography.labelSmall,
                 )

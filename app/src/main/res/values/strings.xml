@@ -5,7 +5,13 @@
     <string name="favorites_placeholder">Здесь будут избранные покемоны</string>
     <string name="profile_placeholder">Здесь будет профиль</string>
     <string name="back">Назад</string>
-    <string name="pokemon_not_found">Покемон не найден</string>
+    <string name="pokemon_details">Карточка покемона</string>
+    <string name="pokemon_list_empty">В каталоге пока нет покемонов</string>
+    <string name="pokemon_list_error">Не удалось загрузить каталог</string>
+    <string name="pokemon_page_error">Не удалось загрузить следующую страницу</string>
+    <string name="pokemon_details_error">Не удалось загрузить карточку</string>
+    <string name="pokemon_load_more">Загрузить ещё</string>
+    <string name="retry">Повторить</string>
     <string name="pokemon_number">№%1$03d</string>
     <string name="pokemon_height">Рост</string>
     <string name="pokemon_height_value">%1$.1f м</string>
@@ -27,4 +33,15 @@
     <string name="type_bug">Насекомый</string>
     <string name="type_normal">Обычный</string>
     <string name="type_electric">Электрический</string>
+    <string name="type_fighting">Боевой</string>
+    <string name="type_ground">Земляной</string>
+    <string name="type_rock">Каменный</string>
+    <string name="type_ghost">Призрачный</string>
+    <string name="type_steel">Стальной</string>
+    <string name="type_psychic">Психический</string>
+    <string name="type_ice">Ледяной</string>
+    <string name="type_dragon">Драконий</string>
+    <string name="type_dark">Тёмный</string>
+    <string name="type_fairy">Волшебный</string>
+    <string name="type_stellar">Звёздный</string>
 </resources>
