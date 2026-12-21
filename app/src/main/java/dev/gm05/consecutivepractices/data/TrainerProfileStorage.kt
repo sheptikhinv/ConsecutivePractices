@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import dev.gm05.consecutivepractices.domain.TrainerProfile
 import java.io.File
 import java.io.IOException
@@ -56,14 +57,14 @@ internal class TrainerProfileStorage(private val context: Context) {
         val source = draft.avatarUri
         val newAvatar = source?.takeIf { it != previous.avatarUri }?.let { newFile(avatars, ".image") }
         val saved = try {
-            if (newAvatar != null) copyPhoto(Uri.parse(source), newAvatar)
+            if (newAvatar != null) copyPhoto(requireNotNull(source).toUri(), newAvatar)
             draft.copy(avatarUri = newAvatar?.contentUri()?.toString() ?: source).also(::write)
         } catch (error: Exception) {
             newAvatar?.delete()
             throw error
         }
         if (saved.avatarUri != previous.avatarUri) {
-            previous.avatarUri?.let { File(avatars, requireNotNull(Uri.parse(it).lastPathSegment)).delete() }
+            previous.avatarUri?.let { File(avatars, requireNotNull(it.toUri().lastPathSegment)).delete() }
         }
         return saved
     }

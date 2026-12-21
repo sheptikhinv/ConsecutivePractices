@@ -1,6 +1,8 @@
 package dev.gm05.consecutivepractices.ui
 
 import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal sealed interface TrainerProfileEvent {
-    data class Message(val text: Int) : TrainerProfileEvent
+    data class Message(@param:StringRes val text: Int) : TrainerProfileEvent
     data class OpenPortfolio(val uri: Uri) : TrainerProfileEvent
     data object Saved : TrainerProfileEvent
 }
@@ -31,8 +33,10 @@ internal class TrainerProfileViewModel(
     private val _profile = MutableStateFlow(storage.read())
     val profile = _profile.asStateFlow()
 
-    val draftName = savedState.getMutableStateFlow("draftName", "")
-    val draftUrl = savedState.getMutableStateFlow("draftUrl", "")
+    private val _draftName = savedState.getMutableStateFlow("draftName", "")
+    val draftName = _draftName.asStateFlow()
+    private val _draftUrl = savedState.getMutableStateFlow("draftUrl", "")
+    val draftUrl = _draftUrl.asStateFlow()
     private val _draftAvatar = savedState.getMutableStateFlow<String?>("draftAvatar", null)
     val draftAvatar = _draftAvatar.asStateFlow()
     private val _invalidUrl = MutableStateFlow(false)
@@ -49,14 +53,18 @@ internal class TrainerProfileViewModel(
     fun startEditing() {
         discardDraftPhoto()
         val saved = profile.value
-        draftName.value = saved.fullName
-        draftUrl.value = saved.portfolioUrl
+        _draftName.value = saved.fullName
+        _draftUrl.value = saved.portfolioUrl
         _draftAvatar.value = saved.avatarUri
         _invalidUrl.value = false
     }
 
+    fun changeName(name: String) {
+        _draftName.value = name
+    }
+
     fun changeUrl(url: String) {
-        draftUrl.value = url
+        _draftUrl.value = url
         _invalidUrl.value = false
     }
 
@@ -91,7 +99,7 @@ internal class TrainerProfileViewModel(
 
     fun discardDraftPhoto() {
         val draft = draftAvatar.value
-        if (draft != null && draft != profile.value.avatarUri) storage.discardPhoto(Uri.parse(draft))
+        if (draft != null && draft != profile.value.avatarUri) storage.discardPhoto(draft.toUri())
         _draftAvatar.value = null
     }
 
@@ -126,18 +134,18 @@ internal class TrainerProfileViewModel(
         }
     }
 
-    fun showMessage(text: Int) {
+    fun showMessage(@StringRes text: Int) {
         _events.trySend(TrainerProfileEvent.Message(text))
     }
 
-    private fun takePendingCameraPhoto(): Uri? = savedState.remove<String>("cameraPhoto")?.let(Uri::parse)
+    private fun takePendingCameraPhoto(): Uri? = savedState.remove<String>("cameraPhoto")?.toUri()
 
     private fun replaceDraftPhoto(uri: Uri) {
         discardDraftPhoto()
         _draftAvatar.value = uri.toString()
     }
 
-    private fun edit(errorMessage: Int, action: suspend () -> Unit) {
+    private fun edit(@StringRes errorMessage: Int, action: suspend () -> Unit) {
         if (_editingBusy.value) return
         _editingBusy.value = true
         viewModelScope.launch {

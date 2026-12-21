@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.gm05.consecutivepractices.R
@@ -131,7 +132,7 @@ internal fun EditTrainerProfileScreen(viewModel: TrainerProfileViewModel) {
         }
         OutlinedTextField(
             value = name,
-            onValueChange = { viewModel.draftName.value = it },
+            onValueChange = viewModel::changeName,
             label = { Text(stringResource(R.string.trainer_name)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
@@ -210,7 +211,7 @@ private fun TrainerAvatar(uri: String?, description: String = stringResource(R.s
             )
             if (uri != null) {
                 AsyncImage(
-                    model = Uri.parse(uri),
+                    model = uri.toUri(),
                     contentDescription = description,
                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                     contentScale = ContentScale.Crop,
