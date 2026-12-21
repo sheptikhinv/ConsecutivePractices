@@ -17,11 +17,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,30 +44,19 @@ import kotlinx.coroutines.flow.first
 
 private const val PREFETCH_DISTANCE = 4
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PokemonList(
     state: CatalogState,
     onLoadNextPage: () -> Unit,
+    onRefresh: () -> Unit,
     onPokemonClick: (Int) -> Unit,
 ) {
-    if (state.pokemon.isEmpty()) {
-        when {
-            state.isLoading -> LoadingPokemon(Modifier.fillMaxSize())
-            state.hasError -> PokemonLoadError(
-                message = R.string.pokemon_list_error,
-                onRetry = onLoadNextPage,
-                modifier = Modifier.fillMaxSize(),
-            )
-            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.pokemon_list_empty))
-            }
-        }
-        return
-    }
-
     val listState = rememberLazyListState()
     val loadNextPage by rememberUpdatedState(onLoadNextPage)
-    if (state.nextOffset != null && !state.isLoading && !state.hasError) {
+    val canPrefetch = state.pokemon.isNotEmpty() && state.nextOffset != null &&
+        !state.isLoading && !state.isRefreshing && !state.hasError
+    if (canPrefetch) {
         val prefetchIndex = (state.pokemon.lastIndex - PREFETCH_DISTANCE).coerceAtLeast(0)
         LaunchedEffect(listState, state.nextOffset, prefetchIndex) {
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
@@ -74,46 +65,74 @@ internal fun PokemonList(
         }
     }
 
-    LazyColumn(
-        state = listState,
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(state.pokemon, key = { it.id }) { item ->
-            Card(
-                onClick = { onPokemonClick(item.id) },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PokemonSprite(item, Modifier.size(80.dp))
-                    Column(
-                        modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(item.name, style = MaterialTheme.typography.titleMedium)
-                        PokemonTypes(item.types)
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state.pokemon.isEmpty() && !state.isRefreshing) {
+                item {
+                    val modifier = Modifier.fillParentMaxSize()
+                    when {
+                        state.isLoading -> LoadingPokemon(modifier)
+                        state.hasError -> PokemonLoadError(
+                            message = R.string.pokemon_list_error,
+                            onRetry = onLoadNextPage,
+                            modifier = modifier,
+                        )
+                        else -> Box(modifier, contentAlignment = Alignment.Center) {
+                            Text(stringResource(R.string.pokemon_list_empty))
+                        }
                     }
-                    PokemonNumber(item.id)
+                }
+            }
+            items(state.pokemon, key = { it.id }) { item ->
+                PokemonListItem(item, onClick = { onPokemonClick(item.id) })
+            }
+            if (state.pokemon.isNotEmpty()) {
+                when {
+                    state.isLoading -> item {
+                        LoadingPokemon(Modifier.fillMaxWidth().padding(16.dp))
+                    }
+                    state.hasError -> item {
+                        PokemonLoadError(
+                            message = R.string.pokemon_page_error,
+                            onRetry = onLoadNextPage,
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        )
+                    }
                 }
             }
         }
-        if (state.isLoading) {
-            item {
-                LoadingPokemon(Modifier.fillMaxWidth().padding(16.dp))
+    }
+}
+
+@Composable
+private fun PokemonListItem(pokemon: PokemonSummary, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PokemonSprite(pokemon, Modifier.size(80.dp))
+            Column(
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(pokemon.name, style = MaterialTheme.typography.titleMedium)
+                PokemonTypes(pokemon.types)
             }
-        } else if (state.hasError) {
-            item {
-                PokemonLoadError(
-                    message = R.string.pokemon_page_error,
-                    onRetry = onLoadNextPage,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                )
-            }
+            PokemonNumber(pokemon.id)
         }
     }
 }

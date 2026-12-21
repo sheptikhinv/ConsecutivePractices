@@ -9,6 +9,7 @@
     <string name="pokemon_list_empty">В каталоге пока нет покемонов</string>
     <string name="pokemon_list_error">Не удалось загрузить каталог</string>
     <string name="pokemon_page_error">Не удалось загрузить следующую страницу</string>
+    <string name="pokemon_refresh_error">Не удалось обновить каталог</string>
     <string name="pokemon_details_error">Не удалось загрузить карточку</string>
     <string name="retry">Повторить</string>
     <string name="pokemon_number">№%1$03d</string>

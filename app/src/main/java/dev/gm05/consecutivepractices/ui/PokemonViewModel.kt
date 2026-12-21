@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CatalogState(
@@ -17,6 +18,8 @@ data class CatalogState(
     val nextOffset: Int? = 0,
     val isLoading: Boolean = false,
     val hasError: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val refreshFailed: Boolean = false,
 )
 
 sealed interface DetailsState {
@@ -43,19 +46,39 @@ class PokemonViewModel(
     }
 
     fun loadNextPage() {
+        val offset = _catalog.value.nextOffset ?: return
+        loadPage(offset, refresh = false)
+    }
+
+    fun refreshCatalog() = loadPage(offset = 0, refresh = true)
+
+    fun dismissRefreshError() {
+        _catalog.update { it.copy(refreshFailed = false) }
+    }
+
+    private fun loadPage(offset: Int, refresh: Boolean) {
         val current = _catalog.value
-        val offset = current.nextOffset ?: return
-        if (current.isLoading) return
-        _catalog.value = current.copy(isLoading = true, hasError = false)
+        if (current.isLoading || current.isRefreshing) return
+        _catalog.value = current.copy(
+            isLoading = !refresh,
+            hasError = false,
+            isRefreshing = refresh,
+            refreshFailed = false,
+        )
 
         viewModelScope.launch {
             try {
-                val page = getPokemonPage(offset)
-                _catalog.value = CatalogState(current.pokemon + page.entries, page.nextOffset)
+                val page = getPokemonPage(offset, refresh)
+                val entries = if (refresh) page.entries else current.pokemon + page.entries
+                _catalog.value = CatalogState(entries, page.nextOffset)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                _catalog.value = current.copy(hasError = true)
+                _catalog.value = if (refresh && current.pokemon.isNotEmpty()) {
+                    current.copy(refreshFailed = true)
+                } else {
+                    current.copy(hasError = true)
+                }
             }
         }
     }

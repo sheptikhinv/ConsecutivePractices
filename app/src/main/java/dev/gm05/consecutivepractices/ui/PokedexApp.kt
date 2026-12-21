@@ -12,11 +12,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -53,6 +56,8 @@ fun PokedexApp(viewModel: PokemonViewModel) {
     val entry by navController.currentBackStackEntryAsState()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val details by viewModel.details.collectAsStateWithLifecycle()
+    val snackbarHost = remember { SnackbarHostState() }
+    val refreshError = stringResource(R.string.pokemon_refresh_error)
     val currentRoute = entry?.destination?.route
     val currentTab = PokedexTab.entries.firstOrNull { it.route == currentRoute }
     val showDetails = currentRoute == DETAILS
@@ -66,7 +71,15 @@ fun PokedexApp(viewModel: PokemonViewModel) {
         stringResource((currentTab ?: PokedexTab.CATALOG).title)
     }
 
+    LaunchedEffect(catalog.refreshFailed, refreshError) {
+        if (catalog.refreshFailed) {
+            snackbarHost.showSnackbar(refreshError)
+            viewModel.dismissRefreshError()
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text(title) },
@@ -114,6 +127,7 @@ fun PokedexApp(viewModel: PokemonViewModel) {
                 PokemonList(
                     state = catalog,
                     onLoadNextPage = viewModel::loadNextPage,
+                    onRefresh = viewModel::refreshCatalog,
                     onPokemonClick = { id ->
                         navController.navigate("pokemon/$id") { launchSingleTop = true }
                     },

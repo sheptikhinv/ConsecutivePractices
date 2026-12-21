@@ -11,15 +11,16 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 
 internal class NetworkPokemonRepository(private val api: PokeApi) : PokemonRepository {
-    override suspend fun getPage(limit: Int, offset: Int): PokemonPage = withContext(Dispatchers.IO) {
-        val page = api.getPage(limit, offset)
-        // The list endpoint only returns names and links, so load each entry's sprite and types.
-        val entries = page.results.map { result ->
-            async { api.getPokemon(result.url).toSummary() }
-        }.awaitAll()
-        val nextOffset = if (page.next != null) offset + entries.size else null
-        PokemonPage(entries, nextOffset)
-    }
+    override suspend fun getPage(limit: Int, offset: Int, refresh: Boolean): PokemonPage =
+        withContext(Dispatchers.IO) {
+            val page = api.getPage(limit, offset, refresh)
+            // The list endpoint only returns names and links, so load each entry's sprite and types.
+            val entries = page.results.map { result ->
+                async { api.getPokemon(result.url, refresh).toSummary() }
+            }.awaitAll()
+            val nextOffset = if (page.next != null) offset + entries.size else null
+            PokemonPage(entries, nextOffset)
+        }
 
     override suspend fun getPokemon(id: Int): Pokemon = withContext(Dispatchers.IO) {
         val pokemon = api.getPokemon(id)
