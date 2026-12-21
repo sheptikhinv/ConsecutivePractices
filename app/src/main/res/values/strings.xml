@@ -1,3 +1,30 @@
 <resources>
-    <string name="app_name">ConsecutivePractices</string>
+    <string name="app_name">Покедекс</string>
+    <string name="tab_favorites">Избранное</string>
+    <string name="tab_profile">Профиль</string>
+    <string name="favorites_placeholder">Здесь будут избранные покемоны</string>
+    <string name="profile_placeholder">Здесь будет профиль</string>
+    <string name="back">Назад</string>
+    <string name="pokemon_not_found">Покемон не найден</string>
+    <string name="pokemon_number">№%1$03d</string>
+    <string name="pokemon_height">Рост</string>
+    <string name="pokemon_height_value">%1$.1f м</string>
+    <string name="pokemon_weight">Вес</string>
+    <string name="pokemon_weight_value">%1$.1f кг</string>
+    <string name="base_stats">Характеристики</string>
+    <string name="stat_hp">Здоровье</string>
+    <string name="stat_attack">Атака</string>
+    <string name="stat_defense">Защита</string>
+    <string name="stat_special_attack">Спецатака</string>
+    <string name="stat_special_defense">Спецзащита</string>
+    <string name="stat_speed">Скорость</string>
+    <string name="evolution">Эволюция</string>
+    <string name="type_grass">Травяной</string>
+    <string name="type_poison">Ядовитый</string>
+    <string name="type_fire">Огненный</string>
+    <string name="type_flying">Летающий</string>
+    <string name="type_water">Водный</string>
+    <string name="type_bug">Насекомый</string>
+    <string name="type_normal">Обычный</string>
+    <string name="type_electric">Электрический</string>
 </resources>
