@@ -12,17 +12,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -47,20 +51,35 @@ private enum class PokedexTab(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PokedexApp(viewModel: PokemonViewModel = viewModel()) {
+fun PokedexApp(viewModel: PokemonViewModel) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
+    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
+    val details by viewModel.details.collectAsStateWithLifecycle()
+    val snackbarHost = remember { SnackbarHostState() }
+    val refreshError = stringResource(R.string.pokemon_refresh_error)
     val currentRoute = entry?.destination?.route
     val currentTab = PokedexTab.entries.firstOrNull { it.route == currentRoute }
     val showDetails = currentRoute == DETAILS
+    val pokemonId = entry?.arguments?.getInt(POKEMON_ID)
     val title = if (showDetails) {
-        entry?.arguments?.getInt(POKEMON_ID)?.let(viewModel::findPokemon)?.name
-            ?: stringResource(R.string.pokemon_not_found)
+        val loaded = details?.takeIf { it.id == pokemonId }?.state as? DetailsState.Loaded
+        loaded?.pokemon?.summary?.name
+            ?: catalog.pokemon.firstOrNull { it.id == pokemonId }?.name
+            ?: stringResource(R.string.pokemon_details)
     } else {
         stringResource((currentTab ?: PokedexTab.CATALOG).title)
     }
 
+    LaunchedEffect(catalog.refreshFailed, refreshError) {
+        if (catalog.refreshFailed) {
+            snackbarHost.showSnackbar(refreshError)
+            viewModel.dismissRefreshError()
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = { Text(title) },
@@ -106,7 +125,9 @@ fun PokedexApp(viewModel: PokemonViewModel = viewModel()) {
         ) {
             composable(PokedexTab.CATALOG.route) {
                 PokemonList(
-                    pokemon = viewModel.pokemon,
+                    state = catalog,
+                    onLoadNextPage = viewModel::loadNextPage,
+                    onRefresh = viewModel::refreshCatalog,
                     onPokemonClick = { id ->
                         navController.navigate("pokemon/$id") { launchSingleTop = true }
                     },
@@ -122,11 +143,16 @@ fun PokedexApp(viewModel: PokemonViewModel = viewModel()) {
                 route = DETAILS,
                 arguments = listOf(navArgument(POKEMON_ID) { type = NavType.IntType }),
             ) { detailEntry ->
-                val pokemon = detailEntry.arguments?.getInt(POKEMON_ID)?.let(viewModel::findPokemon)
-                if (pokemon == null) {
-                    Placeholder(R.string.pokemon_not_found)
-                } else {
-                    PokemonDetails(pokemon)
+                val id = requireNotNull(detailEntry.arguments).getInt(POKEMON_ID)
+                LaunchedEffect(id) { viewModel.selectPokemon(id) }
+                when (val state = details?.takeIf { it.id == id }?.state) {
+                    null, DetailsState.Loading -> LoadingPokemon(Modifier.fillMaxSize())
+                    DetailsState.Error -> PokemonLoadError(
+                        message = R.string.pokemon_details_error,
+                        onRetry = { viewModel.loadPokemon(id) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    is DetailsState.Loaded -> PokemonDetails(state.pokemon)
                 }
             }
         }
