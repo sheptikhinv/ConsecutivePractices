@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="trainer-photos" path="trainer-photos/" />
+    <cache-path name="trainer-portfolio" path="trainer-portfolio/" />
+    <files-path name="trainer-avatars" path="trainer-avatars/" />
+</paths>
