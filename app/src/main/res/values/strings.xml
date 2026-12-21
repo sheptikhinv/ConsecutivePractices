@@ -10,7 +10,6 @@
     <string name="pokemon_list_error">Не удалось загрузить каталог</string>
     <string name="pokemon_page_error">Не удалось загрузить следующую страницу</string>
     <string name="pokemon_details_error">Не удалось загрузить карточку</string>
-    <string name="pokemon_load_more">Загрузить ещё</string>
     <string name="retry">Повторить</string>
     <string name="pokemon_number">№%1$03d</string>
     <string name="pokemon_height">Рост</string>
