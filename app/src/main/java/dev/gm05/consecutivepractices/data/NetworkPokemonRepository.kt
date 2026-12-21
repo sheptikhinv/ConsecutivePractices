@@ -15,14 +15,14 @@ internal class NetworkPokemonRepository(private val api: PokeApi) : PokemonRepos
         val page = api.getPage(limit, offset)
         // The list endpoint only returns names and links, so load each entry's sprite and types.
         val entries = page.results.map { result ->
-            async { api.getPokemon(result.name).toSummary() }
+            async { api.getPokemon(result.url).toSummary() }
         }.awaitAll()
         val nextOffset = if (page.next != null) offset + entries.size else null
         PokemonPage(entries, nextOffset)
     }
 
     override suspend fun getPokemon(id: Int): Pokemon = withContext(Dispatchers.IO) {
-        val pokemon = api.getPokemon(id.toString())
+        val pokemon = api.getPokemon(id)
         val species = api.getSpecies(pokemon.species.name)
         val evolution = species.evolutionChain?.let { api.getEvolution(it.url).chain.paths() }.orEmpty()
         val stats = pokemon.stats.associate { it.stat.name to it.baseStat }

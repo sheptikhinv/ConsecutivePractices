@@ -12,8 +12,9 @@ internal class PokeApi(private val client: HttpClient) {
             parameter("offset", offset)
         }.body()
 
-    suspend fun getPokemon(idOrName: String): PokemonDto =
-        client.get("pokemon/$idOrName/").body()
+    suspend fun getPokemon(id: Int): PokemonDto = getPokemon("pokemon/$id/")
+
+    suspend fun getPokemon(url: String): PokemonDto = client.get(url).body()
 
     suspend fun getSpecies(name: String): PokemonSpeciesDto =
         client.get("pokemon-species/$name/").body()

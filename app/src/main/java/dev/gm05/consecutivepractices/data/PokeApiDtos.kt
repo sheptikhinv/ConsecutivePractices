@@ -4,7 +4,7 @@ import com.google.gson.annotations.SerializedName
 
 internal data class PokemonPageDto(
     val next: String?,
-    val results: List<NamedResourceDto>,
+    val results: List<ResourceDto>,
 )
 
 internal data class NamedResourceDto(val name: String)
