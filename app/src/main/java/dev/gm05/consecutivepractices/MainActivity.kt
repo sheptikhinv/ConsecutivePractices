@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
                 TrainerProfileViewModel(
                     pokedex.trainerProfileStorage,
                     pokedex.trainerPortfolioDownloader,
+                    pokedex.trainerReminder,
                     createSavedStateHandle(),
                 )
             }
