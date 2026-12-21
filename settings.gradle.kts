@@ -34,3 +34,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ConsecutivePractices"
 include(":app")
+include(":profile")

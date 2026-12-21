@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.gm05.consecutivepractices.domain.GetPokemon
@@ -17,17 +16,7 @@ import dev.gm05.consecutivepractices.ui.theme.ConsecutivePracticesTheme
 
 class MainActivity : ComponentActivity() {
     private val trainerProfileViewModel: TrainerProfileViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                val pokedex = application as PokedexApplication
-                TrainerProfileViewModel(
-                    pokedex.trainerProfileStorage,
-                    pokedex.trainerPortfolioDownloader,
-                    pokedex.trainerReminder,
-                    createSavedStateHandle(),
-                )
-            }
-        }
+        TrainerProfileViewModel.factory(applicationContext)
     }
 
     private val viewModel: PokemonViewModel by viewModels {

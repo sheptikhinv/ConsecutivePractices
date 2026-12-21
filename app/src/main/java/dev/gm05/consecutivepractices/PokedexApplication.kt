@@ -7,9 +7,6 @@ import dev.gm05.consecutivepractices.data.CatalogFilterStorage
 import dev.gm05.consecutivepractices.data.FavoritePokemonStorage
 import dev.gm05.consecutivepractices.data.NetworkPokemonRepository
 import dev.gm05.consecutivepractices.data.PokeApi
-import dev.gm05.consecutivepractices.data.TrainerPortfolioDownloader
-import dev.gm05.consecutivepractices.data.TrainerProfileStorage
-import dev.gm05.consecutivepractices.data.TrainerReminder
 import dev.gm05.consecutivepractices.domain.PokemonRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -26,9 +23,6 @@ class PokedexApplication : Application() {
     internal val filterStorage by lazy { CatalogFilterStorage(getSharedPreferences("catalog", MODE_PRIVATE)) }
     internal val filterCache by lazy { CatalogFilterCache(filterStorage.read()) }
     internal val favoriteStorage by lazy { FavoritePokemonStorage(this, pokeApi) }
-    internal val trainerProfileStorage by lazy { TrainerProfileStorage(this) }
-    internal val trainerPortfolioDownloader by lazy { TrainerPortfolioDownloader(this) }
-    internal val trainerReminder by lazy { TrainerReminder(this) }
     val pokemonRepository: PokemonRepository by lazy { NetworkPokemonRepository(pokeApi) }
 
     private val pokeApi by lazy {
