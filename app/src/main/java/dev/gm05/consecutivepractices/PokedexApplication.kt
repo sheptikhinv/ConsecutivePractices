@@ -2,6 +2,9 @@ package dev.gm05.consecutivepractices
 
 import android.app.Application
 import com.chuckerteam.chucker.api.ChuckerInterceptor
+import dev.gm05.consecutivepractices.data.CatalogFilterCache
+import dev.gm05.consecutivepractices.data.CatalogFilterStorage
+import dev.gm05.consecutivepractices.data.FavoritePokemonStorage
 import dev.gm05.consecutivepractices.data.NetworkPokemonRepository
 import dev.gm05.consecutivepractices.data.PokeApi
 import dev.gm05.consecutivepractices.domain.PokemonRepository
@@ -17,7 +20,12 @@ import okhttp3.Cache
 private const val POKEAPI_CACHE_SIZE = 32L * 1024 * 1024
 
 class PokedexApplication : Application() {
-    val pokemonRepository: PokemonRepository by lazy {
+    internal val filterStorage by lazy { CatalogFilterStorage(getSharedPreferences("catalog", MODE_PRIVATE)) }
+    internal val filterCache by lazy { CatalogFilterCache(filterStorage.read()) }
+    internal val favoriteStorage by lazy { FavoritePokemonStorage(this, pokeApi) }
+    val pokemonRepository: PokemonRepository by lazy { NetworkPokemonRepository(pokeApi) }
+
+    private val pokeApi by lazy {
         val apiCache = Cache(File(cacheDir, "pokeapi"), POKEAPI_CACHE_SIZE)
         val client = HttpClient(OkHttp) {
             expectSuccess = true
@@ -36,6 +44,6 @@ class PokedexApplication : Application() {
                 )
             }
         }
-        NetworkPokemonRepository(PokeApi(client))
+        PokeApi(client)
     }
 }

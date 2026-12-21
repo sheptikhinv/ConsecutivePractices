@@ -17,8 +17,15 @@ class MainActivity : ComponentActivity() {
     private val viewModel: PokemonViewModel by viewModels {
         viewModelFactory {
             initializer {
-                val repository = (application as PokedexApplication).pokemonRepository
-                PokemonViewModel(GetPokemonPage(repository), GetPokemon(repository))
+                val pokedex = application as PokedexApplication
+                val repository = pokedex.pokemonRepository
+                PokemonViewModel(
+                    GetPokemonPage(repository),
+                    GetPokemon(repository),
+                    pokedex.filterStorage,
+                    pokedex.filterCache,
+                    pokedex.favoriteStorage,
+                )
             }
         }
     }

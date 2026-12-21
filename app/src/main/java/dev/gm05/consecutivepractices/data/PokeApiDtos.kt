@@ -4,10 +4,21 @@ import com.google.gson.annotations.SerializedName
 
 internal data class PokemonPageDto(
     val next: String?,
-    val results: List<ResourceDto>,
+    val results: List<NamedResourceDto>,
 )
 
-internal data class NamedResourceDto(val name: String)
+internal data class NamedResourceDto(val name: String, val url: String) {
+    val id: Int
+        get() = url.trimEnd('/').substringAfterLast('/').toInt()
+}
+
+internal data class TypeDto(val pokemon: List<TypePokemonDto>)
+
+internal data class TypePokemonDto(val pokemon: NamedResourceDto)
+
+internal data class GenerationDto(
+    @SerializedName("pokemon_species") val species: List<NamedResourceDto>,
+)
 
 internal data class PokemonDto(
     val id: Int,
